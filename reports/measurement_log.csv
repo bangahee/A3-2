@@ -2,7 +2,7 @@
 Walk1,단일 객체 이동,27-110,0,0,화면 아래에서 위로 걷는 동안 ID 1 유지
 Walk1,단일 객체 이동,251-380,0,0,두 번째 보행자 ID 3 유지
 EnterExitCrossingPaths1cor,단일 객체 이동,61-152,0,0,어두운 옷 남성 ID 4 유지 후 왼쪽으로 퇴장
-EnterExitCrossingPaths1cor,단일 객체 이동,168-347,1,0,밝은 셔츠 남성: #296부터 셔츠 색이 배경과 비슷해 마스크가 머리와 몸으로 갈라지고 ID 4 → ID 12 (ID 12가 #347까지 유지)
+EnterExitCrossingPaths1cor,단일 객체 이동,168-363,1,0,밝은 셔츠 남성: #296부터 셔츠 색이 배경과 비슷해 마스크가 머리와 몸으로 갈라지고 ID 4 → ID 12 (ID 12가 화면을 나가는 #363까지 유지)
 EnterExitCrossingPaths1cor,단일 객체 이동,20-160,0,1,화면 안쪽(원거리)의 두 사람: 크기가 작고 바닥과 대비가 낮아 대부분 미검출
 EnterExitCrossingPaths2cor,단일 객체 이동,231-469,0,0,빨간 셔츠 남성 ID 7 유지 후 오른쪽 퇴장
 Browse_WhileWaiting1,단일 객체 이동,365-681,0,0,천천히 움직이며 둘러보는 동안 ID 3 유지
