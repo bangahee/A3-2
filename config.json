@@ -1,0 +1,27 @@
+{
+  "_설명": "main.py 설정 파일입니다. 명령줄 옵션이 이 값보다 우선합니다. 키 이름은 옵션 이름에서 --를 빼고 -를 _로 바꾼 것입니다.",
+
+  "source": "0",
+
+  "learning_rate": -1,
+  "history": 500,
+  "var_threshold": 16,
+  "no_shadows": false,
+  "open_kernel": 3,
+  "close_kernel": 9,
+
+  "min_area": 800,
+
+  "max_distance": 80,
+  "max_disappeared": 15,
+
+  "target": null,
+  "method": "orb",
+  "min_matches": 15,
+
+  "show_mask": false,
+  "snapshot_dir": "snapshots",
+  "output": null,
+  "log": null,
+  "headless": false
+}

@@ -11,6 +11,11 @@ main.py
   4. (선택) 특징점 매칭으로 타깃 재인식
   5. FPS, 프레임 번호 표시 / 추적 결과를 CSV로 기록 (ID Switch 수동 측정용)
 
+설정 (우선순위: 명령줄 옵션 > config.json > 코드의 기본값):
+  config.json에 입력 경로와 파라미터를 적어 두면 매번 옵션을 입력하지 않아도 됩니다.
+  키 이름은 옵션 이름에서 앞의 --를 빼고 -를 _로 바꾼 것입니다 (예: --min-area → min_area).
+  다른 설정 파일을 쓰려면 --config my_config.json
+
 키보드:
   q  종료
   s  현재 프레임 저장 (snapshots/)
@@ -27,6 +32,7 @@ main.py
 
 import argparse
 import csv
+import json
 import time
 from pathlib import Path
 
@@ -43,8 +49,13 @@ WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
 
 
-def parse_args():
+DEFAULT_CONFIG = "config.json"
+
+
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description="모션 감지 및 객체 추적")
+    p.add_argument("--config", default=DEFAULT_CONFIG,
+                   help="설정 파일 경로 (JSON). 기본 config.json이 없으면 코드의 기본값 사용")
     p.add_argument("--source", default="0", help="웹캠 번호(0) 또는 비디오 파일 경로")
     # 배경 차분
     p.add_argument("--learning-rate", type=float, default=-1,
@@ -70,7 +81,31 @@ def parse_args():
     p.add_argument("--output", default=None, help="오버레이된 결과 영상을 저장할 경로 (예: outputs/result.mp4)")
     p.add_argument("--headless", action="store_true",
                    help="창 없이 끝까지 처리 (추적 로그와 결과 영상만 생성, 측정 재현용)")
-    return p.parse_args()
+    load_config(p, argv)
+    return p.parse_args(argv)
+
+
+def load_config(parser, argv=None):
+    """설정 파일의 값을 옵션 기본값으로 등록합니다. 명령줄에 직접 준 옵션이 항상 우선합니다."""
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--config", default=DEFAULT_CONFIG)
+    path = Path(pre.parse_known_args(argv)[0].config)
+    if not path.exists():
+        if str(path) != DEFAULT_CONFIG:
+            parser.error(f"설정 파일을 찾을 수 없습니다: {path}")
+        return
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        parser.error(f"설정 파일 형식이 잘못되었습니다 ({path}): {e}")
+    config = {k: v for k, v in config.items() if not k.startswith("_")}   # "_설명" 같은 주석 키 무시
+    known = {a.dest for a in parser._actions}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        parser.error(f"설정 파일에 알 수 없는 키가 있습니다: {', '.join(unknown)}")
+    if "source" in config:
+        config["source"] = str(config["source"])   # 0 (웹캠)처럼 숫자로 적어도 동작하도록
+    parser.set_defaults(**config)
 
 
 def open_source(source):
@@ -101,8 +136,8 @@ def draw_tracks(frame, tracker, visible):
         draw_label(frame, f"ID:{oid}", (x, max(y, 20)), GREEN)
 
 
-def main():
-    args = parse_args()
+def main(argv=None):
+    args = parse_args(argv)
     cap = open_source(args.source)
     detector = MotionDetector(args.learning_rate, args.history, args.var_threshold,
                               not args.no_shadows, args.open_kernel, args.close_kernel, args.min_area)
@@ -114,7 +149,10 @@ def main():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     snap_dir = Path(args.snapshot_dir)
 
-    print(f"입력: {args.source} | 학습률: {args.learning_rate} | 로그: {log_path}")
+    config_note = args.config if Path(args.config).exists() else "없음 (기본값 사용)"
+    print(f"설정 파일: {config_note}")
+    print(f"입력: {args.source} | 학습률: {args.learning_rate} | 최소 면적: {args.min_area} | "
+          f"최대 거리: {args.max_distance} | 로그: {log_path}")
     if not args.headless:
         print("q: 종료, s: 스냅샷 저장, p: 일시정지")
 
@@ -126,6 +164,7 @@ def main():
         out = cv2.VideoWriter(args.output, cv2.VideoWriter_fourcc(*"mp4v"), src_fps, size)
 
     frame_idx, fps, paused = 0, 0.0, False
+    busy_time, snapshots, exit_reason = 0.0, 0, "영상 끝"
     prev_time = time.perf_counter()
     display = None
 
@@ -137,7 +176,6 @@ def main():
             if not paused:
                 ok, frame = cap.read()
                 if not ok:
-                    print("영상이 끝났습니다.")
                     break
                 frame_idx += 1
 
@@ -162,6 +200,7 @@ def main():
                 # FPS: 지수 이동 평균으로 화면 숫자가 덜 흔들리게 함
                 now = time.perf_counter()
                 inst = 1.0 / max(now - prev_time, 1e-6)
+                busy_time += now - prev_time
                 prev_time = now
                 fps = inst if fps == 0 else 0.9 * fps + 0.1 * inst
 
@@ -183,6 +222,7 @@ def main():
 
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q"):
+                exit_reason = "q 키"
                 break
             if key == ord("p"):
                 paused = not paused
@@ -191,6 +231,7 @@ def main():
                 snap_dir.mkdir(parents=True, exist_ok=True)
                 path = snap_dir / f"{name}_frame{frame_idx:05d}_{time.strftime('%Y%m%d_%H%M%S')}.png"
                 cv2.imwrite(str(path), display)
+                snapshots += 1
                 print(f"스냅샷 저장: {path}")
 
     cap.release()
@@ -199,6 +240,13 @@ def main():
         print(f"결과 영상 저장: {args.output}")
     if not args.headless:
         cv2.destroyAllWindows()
+
+    summary = {"reason": exit_reason, "frames": frame_idx, "ids": tracker.next_id - 1,
+               "avg_fps": frame_idx / busy_time if busy_time > 0 else 0.0, "snapshots": snapshots}
+    print(f"정상 종료 ({summary['reason']}): 처리한 프레임 {summary['frames']}개, "
+          f"생성된 ID {summary['ids']}개, 평균 FPS {summary['avg_fps']:.1f}, "
+          f"스냅샷 {summary['snapshots']}장, 추적 로그 {log_path}")
+    return summary
 
 
 if __name__ == "__main__":
