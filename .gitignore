@@ -8,3 +8,5 @@ videos/
 # 실행할 때마다 새로 생성되는 파일
 logs/
 snapshots/
+# 결과 영상은 다시 생성할 수 있으므로 커밋하지 않음
+outputs/
