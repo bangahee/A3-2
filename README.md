@@ -52,7 +52,7 @@ python make_lighting_video.py --source videos/EnterExitCrossingPaths2cor.mpg \
 ## 실행 방법
 
 ```bash
-# 0. 테스트 (Tracker, 추적 로그 분석, main.py 전체 실행과 키보드 동작, 설정 파일)
+# 0. 테스트 (Tracker, 배경 학습률, 추적 로그 분석, main.py 전체 실행과 키보드 동작, 설정 파일)
 python -m unittest discover tests -v
 
 # 1. 웹캠으로 실행
@@ -174,7 +174,7 @@ q: 종료, s: 스냅샷 저장, p: 일시정지
 | `--learning-rate` | `-1` | 배경 학습률 (-1 자동, 0 학습 안 함, 1 매 프레임 새로 학습) |
 | `--open-kernel` / `--close-kernel` | `3` / `9` | 모폴로지 열림 / 닫힘 커널 크기 (0이면 생략) |
 | `--min-area` | `800` | 이보다 작은 움직임은 무시 (픽셀²) |
-| `--max-distance` | `80` | 같은 객체로 인정할 최대 중심점 이동 거리 (픽셀) |
+| `--max-distance` | `80` | 같은 객체로 인정할 최대 중심점 거리 (픽셀, 마지막으로 본 위치 기준) |
 | `--max-disappeared` | `15` | 이 프레임 수를 넘게 안 보이면 ID 삭제 |
 | `--target` | 없음 | 재인식할 타깃 이미지 |
 | `--method` | `orb` | 특징점 방식 (`orb` / `sift`) |

@@ -59,7 +59,7 @@ def parse_args(argv=None):
     p.add_argument("--source", default="0", help="웹캠 번호(0) 또는 비디오 파일 경로")
     # 배경 차분
     p.add_argument("--learning-rate", type=float, default=-1,
-                   help="배경 학습률. -1은 자동(1/history), 0은 학습 안 함, 1은 매 프레임 새로 학습")
+                   help="배경 학습률. -1은 자동(1/min(2×처리한 프레임 수, history)), 0은 학습 안 함, 1은 매 프레임 새로 학습")
     p.add_argument("--history", type=int, default=500, help="MOG2 배경 모델 길이 (프레임)")
     p.add_argument("--var-threshold", type=float, default=16, help="MOG2 전경 판정 임계값")
     p.add_argument("--no-shadows", action="store_true", help="MOG2 그림자 검출 끄기")

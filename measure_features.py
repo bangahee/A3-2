@@ -141,6 +141,15 @@ def main():
         lines.append(f"| {label} | {r['scene_kp']} | {r['good']} ({r['inliers']}) | "
                      f"{rate:.1f}% | {'O' if r['detected'] else 'X'} |")
 
+    if args.synthetic:
+        # 가림 결과 해석용: 타깃 특징점 중 가려지지 않은 오른쪽 영역에 있던 비율 (가려진 부분의 특징점은 정상적으로는 매칭될 수 없으므로 대략적인 상한)
+        w = fm.target.shape[1]
+        lines += ["", "가려지지 않은 영역에 있던 타깃 특징점 (가림 조건 매칭률의 대략적인 상한):"]
+        for r in (0.3, 0.5):
+            kept = sum(1 for k in fm.target_kp if k.pt[0] >= r * w)
+            lines.append(f"* {int(r * 100)}% 가림: {kept} / {len(fm.target_kp)}개 "
+                         f"({100.0 * kept / max(len(fm.target_kp), 1):.1f}%)")
+
     text = "\n".join(lines)
     print(text)
     if args.save_conditions:
