@@ -5,8 +5,8 @@ main.py
 등록된 타깃 물체가 나타나면 "TARGET DETECTED"를 표시합니다.
 
 처리 순서 (매 프레임):
-  1. 배경 차분 (MOG2) → 그림자 제거(임계값) → 모폴로지 열림/닫힘으로 노이즈 제거
-  2. 윤곽선 추출 → 면적 필터링 → 바운딩 박스와 중심점 계산
+  1. 배경 차분 (MOG2) → 그림자 제거(임계값) → 모폴로지 열림/닫힘으로 노이즈 제거 (detector.py)
+  2. 윤곽선 추출 → 면적 필터링 → 바운딩 박스와 중심점 계산 (detector.py)
   3. Tracker로 ID 매칭 → 박스, ID, 이동 경로(궤적) 오버레이
   4. (선택) 특징점 매칭으로 타깃 재인식
   5. FPS, 프레임 번호 표시 / 추적 결과를 CSV로 기록 (ID Switch 수동 측정용)
@@ -21,6 +21,7 @@ main.py
     python main.py --source videos/two_cross.mp4     # 비디오 파일
     python main.py --source videos/light.mp4 --learning-rate 0.001 --show-mask
     python main.py --target targets/target.jpg       # 타깃 재인식 켜기
+    python main.py --open-kernel 5 --close-kernel 15  # 모폴로지 커널 크기 변경
 """
 
 import argparse
@@ -30,6 +31,7 @@ from pathlib import Path
 
 import cv2
 
+from detector import MotionDetector
 from feature_matcher import FeatureMatcher
 from tracker import Tracker
 
@@ -49,6 +51,8 @@ def parse_args():
     p.add_argument("--history", type=int, default=500, help="MOG2 배경 모델 길이 (프레임)")
     p.add_argument("--var-threshold", type=float, default=16, help="MOG2 전경 판정 임계값")
     p.add_argument("--no-shadows", action="store_true", help="MOG2 그림자 검출 끄기")
+    p.add_argument("--open-kernel", type=int, default=3, help="열림 연산 커널 크기 (0이면 생략)")
+    p.add_argument("--close-kernel", type=int, default=9, help="닫힘 연산 커널 크기 (0이면 생략)")
     # 객체 감지
     p.add_argument("--min-area", type=int, default=800, help="이보다 작은 윤곽선은 무시 (픽셀²)")
     # 추적
@@ -70,23 +74,6 @@ def open_source(source):
     if not cap.isOpened():
         raise SystemExit(f"영상을 열 수 없습니다: {source}")
     return cap
-
-
-def foreground_mask(subtractor, frame, learning_rate, kernels):
-    """배경 차분 + 그림자 제거 + 모폴로지 연산으로 정리된 이진 전경 마스크를 반환합니다."""
-    raw = subtractor.apply(frame, learningRate=learning_rate)
-    # MOG2는 전경을 255, 그림자를 127로 표시하므로 그림자를 제거
-    _, mask = cv2.threshold(raw, 200, 255, cv2.THRESH_BINARY)
-    open_k, close_k = kernels
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, open_k)    # 작은 점 노이즈 제거
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, close_k)  # 객체 내부 구멍을 메워 한 덩어리로
-    return mask
-
-
-def detect_objects(mask, min_area):
-    """전경 마스크에서 면적이 min_area 이상인 윤곽선의 바운딩 박스 목록을 반환합니다."""
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    return [cv2.boundingRect(c) for c in contours if cv2.contourArea(c) >= min_area]
 
 
 def draw_label(img, text, org, color, scale=0.6, thickness=2):
@@ -113,10 +100,8 @@ def draw_tracks(frame, tracker, visible):
 def main():
     args = parse_args()
     cap = open_source(args.source)
-    subtractor = cv2.createBackgroundSubtractorMOG2(
-        history=args.history, varThreshold=args.var_threshold, detectShadows=not args.no_shadows)
-    kernels = (cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
-               cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    detector = MotionDetector(args.learning_rate, args.history, args.var_threshold,
+                              not args.no_shadows, args.open_kernel, args.close_kernel, args.min_area)
     tracker = Tracker(args.max_distance, args.max_disappeared)
     matcher = FeatureMatcher(args.target, args.method, min_matches=args.min_matches) if args.target else None
 
@@ -144,8 +129,8 @@ def main():
                     break
                 frame_idx += 1
 
-                mask = foreground_mask(subtractor, frame, args.learning_rate, kernels)
-                visible = tracker.update(detect_objects(mask, args.min_area))
+                mask, boxes = detector.process(frame)
+                visible = tracker.update(boxes)
 
                 display = frame.copy()
                 draw_tracks(display, tracker, visible)
