@@ -52,7 +52,7 @@ python make_lighting_video.py --source videos/EnterExitCrossingPaths2cor.mpg \
 ## 실행 방법
 
 ```bash
-# 0. 단위 테스트 (Tracker, 추적 로그 분석)
+# 0. 테스트 (Tracker, 추적 로그 분석, main.py 전체 실행과 키보드 동작, 설정 파일)
 python -m unittest discover tests -v
 
 # 1. 웹캠으로 실행
@@ -91,6 +91,34 @@ python measure_features.py --target my_object.jpg \
     --images front.jpg rot30.jpg rot60.jpg occ30.jpg occ50.jpg
 ```
 
+### 실행 화면과 실행 기록
+
+아래는 창을 띄운 일반 실행(`--headless` 없이)에서 저장한 화면입니다. 왼쪽 위에 FPS와 프레임 번호, 사람마다 초록색 박스와 ID, 빨간색 이동 궤적, 아래쪽에 키 안내가 표시됩니다.
+
+![실행 화면](figures/demo_screen.jpg)
+
+같은 실행의 터미널 기록([`reports/run_log.txt`](reports/run_log.txt))입니다. 영상 끝까지 오류 없이 처리하고 종료 코드 0으로 끝났습니다.
+
+```
+$ python main.py --source videos/EnterExitCrossingPaths2cor.mpg --min-area 300 --output outputs/demo_gui.mp4
+설정 파일: config.json
+입력: videos/EnterExitCrossingPaths2cor.mpg | 학습률: -1 | 최소 면적: 300 | 최대 거리: 80 | 로그: logs/tracks_EnterExitCrossingPaths2cor.csv
+q: 종료, s: 스냅샷 저장, p: 일시정지
+결과 영상 저장: outputs/demo_gui.mp4
+정상 종료 (영상 끝): 처리한 프레임 485개, 생성된 ID 8개, 평균 FPS 76.0, 스냅샷 0장, 추적 로그 logs/tracks_EnterExitCrossingPaths2cor.csv
+(종료 코드: 0)
+```
+
+프로그램은 끝날 때마다 `정상 종료 (영상 끝 | q 키)` 줄에 처리한 프레임 수, 생성된 ID 수, 평균 FPS, 저장한 스냅샷 수를 출력합니다.
+
+**자동 테스트로 확인하는 실행 무오류** (`tests/test_main.py`, `python -m unittest discover tests -v`):
+
+* 비디오 파일 입력을 창 없이 끝까지 처리 → 프레임 수, 추적 로그, 결과 영상 확인
+* 창과 키 입력을 흉내 내어 `p`(일시정지) → `s`(스냅샷) → `p`(재개) → `q`(종료) 순서로 눌렀을 때, 일시정지 중에는 프레임이 넘어가지 않고 스냅샷 1장이 저장되며 `q`로 정상 종료되는지 확인
+* 설정 파일과 명령줄 옵션의 우선순위, 잘못된 설정 키 거부
+
+웹캠 입력은 `python main.py`(또는 `--source 0`)로 실행합니다. 웹캠은 실행 환경마다 다르므로 평가 시 직접 시연합니다.
+
 ### 키보드 조작
 
 | 키 | 동작 |
@@ -99,10 +127,49 @@ python measure_features.py --target my_object.jpg \
 | `s` | 현재 프레임을 `snapshots/`에 저장 |
 | `p` | 일시정지 / 재개 |
 
+### 설정 변경 방법 (입력 경로, 파라미터)
+
+설정은 세 곳에서 바꿀 수 있으며, **명령줄 옵션 > `config.json` > 코드의 기본값** 순서로 우선합니다.
+
+**1. 설정 파일 [`config.json`](config.json)** — 자주 바꾸는 값은 여기서 수정하면 매번 옵션을 입력하지 않아도 됩니다. 키 이름은 옵션 이름에서 앞의 `--`를 빼고 `-`를 `_`로 바꾼 것입니다 (`--min-area` → `min_area`). `_`로 시작하는 키는 설명용이라 무시되고, 오타 등 알 수 없는 키가 있으면 실행 시 오류로 알려 줍니다.
+
+```json
+{
+  "source": "videos/EnterExitCrossingPaths2cor.mpg",
+  "min_area": 300,
+  "learning_rate": 0.01,
+  "target": "targets/box.png"
+}
+```
+
+| 바꾸려는 것 | `config.json` 키 | 명령줄 옵션 |
+|---|---|---|
+| 입력 (웹캠 번호 또는 영상 파일 경로) | `source` | `--source` |
+| 결과 영상 / 추적 로그 / 스냅샷 저장 경로 | `output` / `log` / `snapshot_dir` | `--output` / `--log` / `--snapshot-dir` |
+| 배경 학습률, 배경 모델 길이, 전경 임계값, 그림자 검출 | `learning_rate`, `history`, `var_threshold`, `no_shadows` | `--learning-rate` 등 |
+| 모폴로지 커널 크기 | `open_kernel`, `close_kernel` | `--open-kernel`, `--close-kernel` |
+| 최소 객체 면적 | `min_area` | `--min-area` |
+| 추적 거리 / ID 삭제 프레임 | `max_distance`, `max_disappeared` | `--max-distance`, `--max-disappeared` |
+| 타깃 이미지, 특징점 방식, 검출 기준 | `target`, `method`, `min_matches` | `--target`, `--method`, `--min-matches` |
+
+다른 설정 파일을 쓰려면 `python main.py --config my_config.json`처럼 지정합니다.
+
+**2. 명령줄 옵션** — 한 번만 바꿔 실행할 때 사용합니다 (아래 "주요 옵션" 표). 예: `python main.py --source videos/Walk1.mpg --min-area 300`
+
+**3. 코드 안의 고정값** — 옵션으로 빼지 않은 값입니다. 보통은 바꿀 필요가 없습니다.
+
+| 값 | 위치 |
+|---|---|
+| 화면 색상 (박스 초록, 궤적 빨강, 타깃 노랑) | `main.py` 위쪽 `GREEN`, `RED`, `YELLOW` 상수 |
+| 화면에 남기는 궤적 길이 (64점) | `tracker.py` `Tracker(trail_length=64)` |
+| 그림자 제거 임계값 (200) | `detector.py` `MotionDetector.foreground_mask()` |
+| 특징점 비율 테스트 (0.75), 최대 특징점 수 (1000) | `feature_matcher.py` `FeatureMatcher(ratio=0.75, n_features=1000)` |
+
 ### 주요 옵션
 
 | 옵션 | 기본값 | 설명 |
 |---|---|---|
+| `--config` | `config.json` | 설정 파일 경로 |
 | `--source` | `0` | 웹캠 번호 또는 비디오 파일 경로 |
 | `--learning-rate` | `-1` | 배경 학습률 (-1 자동, 0 학습 안 함, 1 매 프레임 새로 학습) |
 | `--open-kernel` / `--close-kernel` | `3` / `9` | 모폴로지 열림 / 닫힘 커널 크기 (0이면 생략) |
@@ -129,6 +196,7 @@ python measure_features.py --target my_object.jpg \
 
 ```
 A3-2/
+├── config.json            # 입력 경로, 파라미터 설정 파일 (명령줄 옵션이 우선)
 ├── main.py                # 영상 입출력, 화면 오버레이, 키보드 제어, 추적 로그 기록
 ├── detector.py            # MotionDetector: 배경 차분, 모폴로지 연산, 윤곽선 면적 필터링
 ├── tracker.py             # Tracker 클래스: 거리 기반 ID 매칭, 삭제, 이동 경로 저장

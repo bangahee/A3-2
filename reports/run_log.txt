@@ -1,0 +1,7 @@
+$ python main.py --source videos/EnterExitCrossingPaths2cor.mpg --min-area 300 --output outputs/demo_gui.mp4
+설정 파일: config.json
+입력: videos/EnterExitCrossingPaths2cor.mpg | 학습률: -1 | 최소 면적: 300 | 최대 거리: 80 | 로그: logs/tracks_EnterExitCrossingPaths2cor.csv
+q: 종료, s: 스냅샷 저장, p: 일시정지
+결과 영상 저장: outputs/demo_gui.mp4
+정상 종료 (영상 끝): 처리한 프레임 485개, 생성된 ID 8개, 평균 FPS 76.0, 스냅샷 0장, 추적 로그 logs/tracks_EnterExitCrossingPaths2cor.csv
+(종료 코드: 0)
