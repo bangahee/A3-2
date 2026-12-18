@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+# 테스트 영상은 용량이 커서 커밋하지 않음 (영상명과 출처는 보고서에 기록)
+videos/
+# 실행할 때마다 새로 생성되는 파일
+logs/
+snapshots/
