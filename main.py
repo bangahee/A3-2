@@ -22,6 +22,7 @@ main.py
     python main.py --source videos/light.mp4 --learning-rate 0.001 --show-mask
     python main.py --target targets/target.jpg       # 타깃 재인식 켜기
     python main.py --open-kernel 5 --close-kernel 15  # 모폴로지 커널 크기 변경
+    python main.py --source videos/Walk1.mpg --headless --output outputs/Walk1.mp4  # 창 없이 로그/영상 생성
 """
 
 import argparse
@@ -66,6 +67,9 @@ def parse_args():
     p.add_argument("--show-mask", action="store_true", help="전경 마스크 창 함께 표시")
     p.add_argument("--log", default=None, help="추적 결과 CSV 경로 (기본: logs/tracks_<영상명>.csv)")
     p.add_argument("--snapshot-dir", default="snapshots")
+    p.add_argument("--output", default=None, help="오버레이된 결과 영상을 저장할 경로 (예: outputs/result.mp4)")
+    p.add_argument("--headless", action="store_true",
+                   help="창 없이 끝까지 처리 (추적 로그와 결과 영상만 생성, 측정 재현용)")
     return p.parse_args()
 
 
@@ -111,7 +115,15 @@ def main():
     snap_dir = Path(args.snapshot_dir)
 
     print(f"입력: {args.source} | 학습률: {args.learning_rate} | 로그: {log_path}")
-    print("q: 종료, s: 스냅샷 저장, p: 일시정지")
+    if not args.headless:
+        print("q: 종료, s: 스냅샷 저장, p: 일시정지")
+
+    out = None
+    if args.output:
+        Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+        src_fps = cap.get(cv2.CAP_PROP_FPS) or 25
+        size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        out = cv2.VideoWriter(args.output, cv2.VideoWriter_fourcc(*"mp4v"), src_fps, size)
 
     frame_idx, fps, paused = 0, 0.0, False
     prev_time = time.perf_counter()
@@ -157,6 +169,10 @@ def main():
                 draw_label(display, f"Frame: {frame_idx}  Objects: {len(visible)}", (10, 60), WHITE)
                 draw_label(display, "q: quit  s: snapshot  p: pause", (10, display.shape[0] - 10), WHITE, 0.5, 1)
 
+                if out is not None:
+                    out.write(display)
+                if args.headless:
+                    continue
                 if args.show_mask:
                     cv2.imshow("Foreground Mask", mask)
 
@@ -178,7 +194,11 @@ def main():
                 print(f"스냅샷 저장: {path}")
 
     cap.release()
-    cv2.destroyAllWindows()
+    if out is not None:
+        out.release()
+        print(f"결과 영상 저장: {args.output}")
+    if not args.headless:
+        cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
