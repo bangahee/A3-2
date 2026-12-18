@@ -17,7 +17,7 @@ git clone https://github.com/bangahee/A3-2.git
 cd A3-2
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt    # numpy, opencv-python
+pip install -r requirements.txt    # numpy, opencv-python, matplotlib
 ```
 
 SIFT는 OpenCV 4.4부터 기본 `opencv-python`에 포함되어 있으므로 `opencv-contrib-python`이 없어도 `--method sift`를 사용할 수 있습니다.
@@ -25,7 +25,7 @@ SIFT는 OpenCV 4.4부터 기본 `opencv-python`에 포함되어 있으므로 `op
 ## 실행 방법
 
 ```bash
-# 0. Tracker 단위 테스트
+# 0. 단위 테스트 (Tracker, 추적 로그 분석)
 python -m unittest discover tests -v
 
 # 1. 웹캠으로 실행
@@ -34,10 +34,16 @@ python main.py
 # 2. 비디오 파일로 실행 + 전경 마스크 창 함께 보기
 python main.py --source videos/two_cross.mp4 --show-mask
 
-# 3. 배경 학습률 비교 (최소 3가지 값)
+# 3. 배경 학습률 비교 (최소 3가지 값): 눈으로 보기 / 표와 그래프로 측정
 python main.py --source videos/light_change.mp4 --learning-rate 0.001 --show-mask
-python main.py --source videos/light_change.mp4 --learning-rate 0.01 --show-mask
-python main.py --source videos/light_change.mp4 --learning-rate 0.1 --show-mask
+python experiments.py --source videos/light_change.mp4 --sweep learning-rate \
+    --values -1 0.001 0.01 0.1 --event-frame 300 --frames 280 320 450
+
+# 3-1. 모폴로지 커널 크기 비교 ('열림x닫힘')
+python experiments.py --source videos/two_cross.mp4 --sweep kernel --values 0x0 3x9 5x15 7x21 --frames 100 200
+
+# 3-2. 추적 로그에서 ID Switch / 추적 실패 후보 찾기 (main.py 실행 후)
+python analyze_tracks.py logs/tracks_two_cross.csv --condition "두 객체 겹침"
 
 # 4. 타깃 물체 재인식 켜기
 python main.py --target targets/target.jpg
@@ -61,6 +67,7 @@ python measure_features.py --target targets/target.jpg \
 |---|---|---|
 | `--source` | `0` | 웹캠 번호 또는 비디오 파일 경로 |
 | `--learning-rate` | `-1` | 배경 학습률 (-1 자동, 0 학습 안 함, 1 매 프레임 새로 학습) |
+| `--open-kernel` / `--close-kernel` | `3` / `9` | 모폴로지 열림 / 닫힘 커널 크기 (0이면 생략) |
 | `--min-area` | `800` | 이보다 작은 움직임은 무시 (픽셀²) |
 | `--max-distance` | `80` | 같은 객체로 인정할 최대 중심점 이동 거리 (픽셀) |
 | `--max-disappeared` | `15` | 이 프레임 수를 넘게 안 보이면 ID 삭제 |
@@ -73,16 +80,23 @@ python measure_features.py --target targets/target.jpg \
 |---|---|
 | `main.py` | `logs/tracks_<영상명>.csv` (프레임별 ID, 위치 — ID Switch 수동 측정용), `snapshots/*.png` |
 | `measure_features.py` | `reports/feature_matching_<method>.txt` |
+| `experiments.py` | `reports/experiment_<영상명>_<실험>.txt`, `figures/<영상명>_<실험>_foreground.png`, `figures/<영상명>_<실험>_masks.png` |
+| `analyze_tracks.py` | 터미널 출력 (`measurement_log.csv`와 같은 컬럼의 후보 이벤트 목록) |
 
 ## 프로젝트 구조
 
 ```
 A3-2/
-├── main.py                # 영상 입출력, 배경 차분, 객체 감지, 화면 오버레이, 키보드 제어
+├── main.py                # 영상 입출력, 화면 오버레이, 키보드 제어, 추적 로그 기록
+├── detector.py            # MotionDetector: 배경 차분, 모폴로지 연산, 윤곽선 면적 필터링
 ├── tracker.py             # Tracker 클래스: 거리 기반 ID 매칭, 삭제, 이동 경로 저장
 ├── feature_matcher.py     # ORB/SIFT 특징점 매칭으로 타깃 재인식
 ├── measure_features.py    # 조건별 특징점 매칭 성능 측정
-├── tests/test_tracker.py  # Tracker 단위 테스트
+├── experiments.py         # 배경 학습률 / 모폴로지 커널 실험 (표 + 그래프)
+├── analyze_tracks.py      # 추적 로그에서 ID Switch / 추적 실패 후보 찾기
+├── plot_style.py          # 그래프 한글 폰트 설정
+├── tests/                 # 단위 테스트
+├── figures/               # 실험 그래프
 └── reports/
     ├── ANALYSIS_REPORT.md # 분석 보고서
     └── measurement_log.csv # 추적 성능 원본 측정 기록

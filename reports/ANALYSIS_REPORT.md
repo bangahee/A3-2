@@ -17,8 +17,14 @@
 * **추적 실패**: 대상이 화면에 존재하나 10프레임 이상 미검출 또는 ID 미부여
 * **가림(occlusion) 구간**: 50% 이상 가려진 경우 추적 실패에서 제외하고 비고란에 기록
 
-**측정 방법**: `main.py` 화면의 프레임 번호와 `logs/tracks_<영상명>.csv`(프레임별 ID, 위치)를 함께 보며
-이벤트를 수동으로 기록했습니다. 원본 기록은 [`measurement_log.csv`](measurement_log.csv)에 있습니다.
+**측정 방법**: `main.py`로 영상을 재생하며 남긴 `logs/tracks_<영상명>.csv`(프레임별 ID, 위치)를
+`analyze_tracks.py`로 분석해 ID Switch / 추적 실패 후보 구간을 찾고, 각 후보를 영상의 해당 프레임에서
+눈으로 확인하여 판정했습니다. 원본 기록은 [`measurement_log.csv`](measurement_log.csv)에 있습니다.
+
+```bash
+python main.py --source videos/<영상>.mp4
+python analyze_tracks.py logs/tracks_<영상>.csv --condition "두 객체 겹침"
+```
 
 **사용한 파라미터**: TODO (`--learning-rate`, `--min-area`, `--max-distance`, `--max-disappeared`)
 
@@ -47,9 +53,32 @@
 
 ## 3. 배경 모델링의 한계
 
-* 학습률별 동작 차이 (최소 3가지 값, 예: 0.001 / 0.01 / 0.1): TODO — 각 학습률의 마스크 스냅샷 첨부
+재현 명령어:
+
+```bash
+python experiments.py --source videos/<조명 변화 영상>.mp4 --sweep learning-rate \
+    --values -1 0.001 0.01 0.1 --event-frame <조명이 바뀐 프레임> --frames <전> <직후> <한참 후>
+python experiments.py --source videos/<겹침 영상>.mp4 --sweep kernel \
+    --values 0x0 3x9 5x15 7x21 --frames <프레임>
+```
+
+### 3-1. 학습률에 따른 동작 차이
+
+(측정 예정: `reports/experiment_<영상>_learning_rate.txt` 표와 `figures/<영상>_learning_rate_*.png` 그래프 첨부)
+
+* 학습률별 동작 차이 (최소 3가지 값): TODO
+* 학습률이 낮을 때의 실패 사례 (예: 처음 위치에 남는 잔상(ghost), 조명 변화 후 화면 전체가 전경으로 남음): TODO
+* 학습률이 높을 때의 실패 사례 (예: 천천히 움직이거나 멈춘 객체가 배경으로 흡수되어 사라짐): TODO
 * "느린 변화"와 "빠른 변화"의 트레이드오프: TODO
 * 조명 변화 시 발생한 문제: TODO
+
+### 3-2. 모폴로지 커널 크기에 따른 차이
+
+(측정 예정: `reports/experiment_<영상>_kernel.txt` 표와 `figures/<영상>_kernel_masks.png` 첨부)
+
+* 커널이 너무 작을 때 (노이즈가 남아 작은 ID가 많이 생김): TODO
+* 커널이 너무 클 때 (가까운 두 객체가 한 덩어리로 합쳐짐): TODO
+* 선택한 커널 크기와 이유: TODO
 
 ## 4. 거리 기반 추적의 본질적 한계
 
@@ -67,3 +96,15 @@
 * "객체의 외형을 학습한다면 겹침 문제가 해결될까?": TODO
 * "다양한 변형을 학습한다면 특징점 매칭이 개선될까?": TODO
 * "환경 변화를 학습한다면 배경 모델링이 강건해질까?": TODO
+
+## 7. 실제 CCTV 환경에 적용한다면
+
+* 이 시스템을 실제 CCTV(고정 카메라, 24시간, 다수 인원)에 그대로 배포했을 때 예상되는 문제: TODO
+  (예: 낮/밤 조명 변화, 비/그림자, 혼잡 상황의 겹침, 오래 서 있는 사람의 배경 흡수, 카메라 흔들림)
+* 측정 결과 중 어떤 수치가 그 근거가 되는지: TODO
+* 배포하려면 바꿔야 할 점 (딥러닝 검출기 + 외형 특징 기반 추적 등): TODO
+
+## 8. 결론
+
+* 실험으로 확인한 핵심 결과 3가지 (수치 포함): TODO
+* "위치만으로는 객체를 구분할 수 없다", "학습되지 않은 특징은 일반화되지 않는다"를 뒷받침하는 근거 요약: TODO
